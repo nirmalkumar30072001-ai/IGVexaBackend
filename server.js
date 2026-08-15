@@ -67,47 +67,182 @@ app.post("/api/fetch", async (req, res) => {
         }
 
 
+        // API KEY CHECK
+
+        const apiKey =
+            process.env.REELDOWNLOAD_API_KEY;
+
+        if (!apiKey) {
+
+            console.error(
+                "REELDOWNLOAD_API_KEY is missing"
+            );
+
+            return res.status(500).json({
+                success: false,
+                message: "Media API is not configured"
+            });
+
+        }
+
+
         // DETECT MEDIA TYPE
 
         const type =
             detectMediaType(cleanUrl);
 
 
-        // TEMPORARY RESPONSE
-        //
-        // Actual authorized/public media
-        // provider will be connected later.
+        // =========================
+        // CALL REELDOWNLOAD API
+        // =========================
+
+        const apiUrl =
+            new URL(
+                "https://cdn.reeldownload.net/fetch"
+            );
+
+        apiUrl.searchParams.set(
+            "apikey",
+            apiKey
+        );
+
+        apiUrl.searchParams.set(
+            "url",
+            cleanUrl
+        );
+
+
+        console.log(
+            "Fetching Instagram media:",
+            cleanUrl
+        );
+
+
+        const apiResponse =
+            await fetch(
+                apiUrl.toString(),
+                {
+                    method: "GET"
+                }
+            );
+
+
+        // =========================
+        // API RESPONSE
+        // =========================
+
+        const data =
+            await apiResponse.json();
+
+
+        console.log(
+            "Media API status:",
+            apiResponse.status
+        );
+
+
+        // =========================
+        // API ERROR
+        // =========================
+
+        if (
+            !apiResponse.ok ||
+            data.status !== "success"
+        ) {
+
+            console.error(
+                "Media API error:",
+                data
+            );
+
+            return res.status(
+                apiResponse.status >= 400
+                    ? apiResponse.status
+                    : 500
+            ).json({
+
+                success: false,
+
+                message:
+                    data.message ||
+                    "Unable to fetch Instagram media"
+
+            });
+
+        }
+
+
+        // =========================
+        // DOWNLOAD URL
+        // =========================
+
+        const downloadUrl =
+            data.url || "";
+
+
+        if (!downloadUrl) {
+
+            return res.status(502).json({
+
+                success: false,
+
+                message:
+                    "Media API did not return a download URL"
+
+            });
+
+        }
+
+
+        // =========================
+        // SUCCESS
+        // =========================
 
         return res.json({
 
             success: true,
 
-            type: type,
+            type:
+                data.type ||
+                type,
 
-            title: "Instagram Media",
+            title:
+                "Instagram Media",
 
-            username: "Instagram Media",
+            username:
+                "Instagram Media",
 
-            thumbnail: "",
+            thumbnail:
+                data.thumbnail ||
+                "",
 
-            downloadUrl: "",
+            downloadUrl:
+                downloadUrl,
+
+            filename:
+                data.filename ||
+                "instagram_media",
 
             message:
-                "Media information endpoint is working"
+                "Media fetched successfully"
 
         });
 
 
     } catch (error) {
 
-        console.error(error);
+        console.error(
+            "FETCH MEDIA ERROR:",
+            error
+        );
+
 
         return res.status(500).json({
 
             success: false,
 
             message:
-                "Unable to process the request"
+                "Unable to process the media request"
 
         });
 
